@@ -33,6 +33,32 @@ const TIP_SECONDS = 10;
 
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
+/**
+ * An embedding app's ?group=<id> (any length or characters) as a 4-letter room
+ * code. Same hash and letters (no I or O) as Among Mates / Pacmates /
+ * Roast Royale, so a Workmates space maps to the same code in all of them.
+ */
+const GROUP_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+function groupRoom(id: string | null): string | null {
+  if (!id) return null;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < id.length; i++) {
+    const ch = id.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  let hash = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += GROUP_LETTERS[hash % GROUP_LETTERS.length];
+    hash = Math.floor(hash / GROUP_LETTERS.length);
+  }
+  return code;
+}
+
 export class UI {
   private root = document.getElementById('ui')!;
   private screens: Record<Exclude<Screen, 'none'>, HTMLDivElement>;
@@ -71,8 +97,11 @@ export class UI {
     game.onEnd = (s) => { this.standings = s; this.fillResults(); this.show('results'); };
     game.onToast = (t, big) => this.toast(t, big);
 
-    // a /hoopmates/<room> link (404.html turns it into ?room=)
-    const q = new URLSearchParams(location.search).get('room');
+    // a /hoopmates/<room> link (404.html turns it into ?room=), or an embedding
+    // app's ?group=<id> — how Workmates opens the arcade machine, one room per
+    // space — hashed to a 4-letter code like the other Mates games
+    const params = new URLSearchParams(location.search);
+    const q = params.get('room') || groupRoom(params.get('group'));
     if (q) {
       this.linkRoom = q;
       this.linkBtn.textContent = `Join room ${q.toUpperCase()}`;
