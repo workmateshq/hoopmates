@@ -18,10 +18,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
   return e;
 }
 
+/** the Hoopmates logo (public/logo.svg) */
 function mark(parent: HTMLElement, small = false) {
-  const m = el('div', 'hm-mark' + (small ? ' sm' : ''), parent);
-  el('span', 'a', m, 'HOOP');
-  el('span', 'b', m, 'MATES');
+  const m = el('img', 'hm-logo' + (small ? ' sm' : ''), parent) as HTMLImageElement;
+  m.src = `${import.meta.env.BASE_URL}logo.svg`;
+  m.alt = 'Hoopmates';
+  m.draggable = false;
   return m;
 }
 

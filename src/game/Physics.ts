@@ -136,8 +136,8 @@ export function stepCage(cage: Cage, dt: number, ev: PhysEvents | null) {
       // --- home: off the front of the ramp, low, slow enough --------------------
       const home = b.pos.z > COUNTER_BACK - 0.12 && b.pos.y < rampY(COUNTER_BACK) + BALL_R * 2.2 && b.vel.y <= 0.5;
       if (home || b.age > 7 || b.pos.y < 0.2) {
+        b.slot = cage.freeSlot(b);
         b.state = 'return';
-        b.slot = cage.freeSlot();
         b.retFrom.copy(b.pos);
         b.retT = 0;
         b.vel.set(0, 0, 0);

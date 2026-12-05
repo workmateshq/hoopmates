@@ -14,10 +14,25 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ACCENTS, BALL_R, CAGE_PITCH, CAMERA, CAGE_TOP } from './consts';
 import { Cage, type Shared } from './Cage';
-import { ballMaps, boardTexture, floorTexture, netTexture } from './textures';
+import { ballMaps, boardTexture, feltMaps, floorTexture, netTexture } from './textures';
 
 /** shadows on your own cage and the two either side; further out, light only */
 const SHADOW_REACH = 1;
+
+/** the felt texture, tiled `rx` × `ry` times (one bake, cloned per repeat) */
+let feltBase: ReturnType<typeof feltMaps> | null = null;
+const feltCache = new Map<string, { map: THREE.Texture; bump: THREE.Texture }>();
+function felt(rx: number, ry: number) {
+  const k = `${rx}x${ry}`;
+  let f = feltCache.get(k);
+  if (!f) {
+    feltBase ??= feltMaps();
+    f = { map: feltBase.map.clone(), bump: feltBase.bump.clone() };
+    for (const t of [f.map, f.bump]) { t.repeat.set(rx, ry); t.needsUpdate = true; }
+    feltCache.set(k, f);
+  }
+  return f;
+}
 
 export class World {
   readonly renderer: THREE.WebGLRenderer;
@@ -71,10 +86,11 @@ export class World {
       metal: new THREE.MeshStandardMaterial({ color: 0xb8c2d6, metalness: 0.85, roughness: 0.32 }),
       darkMetal: new THREE.MeshStandardMaterial({ color: 0x1a2134, metalness: 0.6, roughness: 0.45 }),
       rimMat: new THREE.MeshStandardMaterial({ color: 0xff6a1f, metalness: 0.55, roughness: 0.35 }),
-      ramp: new THREE.MeshStandardMaterial({ color: 0x1b2440, roughness: 0.82, metalness: 0.05 }),
+      // felt carpet, same colours as before
+      ramp: new THREE.MeshStandardMaterial({ color: 0x222d50, roughness: 1, map: felt(1.6, 2.6).map, bumpMap: felt(1.6, 2.6).bump, bumpScale: 2.4 }),
       counter: new THREE.MeshStandardMaterial({ color: 0x141c33, roughness: 0.55, metalness: 0.15 }),
       trough: new THREE.MeshStandardMaterial({ color: 0x0b1122, roughness: 0.9 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0x232c48, roughness: 0.92 }),
+      wall: new THREE.MeshStandardMaterial({ color: 0x2a3556, roughness: 1, map: felt(1.8, 3.5).map, bumpMap: felt(1.8, 3.5).bump, bumpScale: 2.4 }),
     };
 
     // --- the hall ---------------------------------------------------------------------

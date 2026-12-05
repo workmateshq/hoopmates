@@ -49,6 +49,15 @@ const LAUNCH_ANGLE = (60 * Math.PI) / 180;
 const BEST_KEY = 'hoopmates.best';
 
 const _v = new THREE.Vector3();
+const _ndc = new THREE.Vector2();
+const _ray = new THREE.Raycaster();
+const _hit = new THREE.Vector3();
+/** the upright plane the held ball moves on (z = HOLD.z) */
+const _holdPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -HOLD.z);
+/** how far the held ball may go: inside the cage walls, above the counter */
+const HOLD_X_MAX = 0.62;
+const HOLD_Y_MIN = 1.0;
+const HOLD_Y_MAX = 1.75;
 const _from = new THREE.Vector3();
 
 function gauss() {
@@ -222,7 +231,7 @@ export class Game {
     this.sticky = false;
     this.down = { x: e.clientX, y: e.clientY, t: now };
     this.samples = [{ t: now, x: e.clientX, y: e.clientY }];
-    this.placeHeld(0, 0);
+    this.placeHeld(e.clientX, e.clientY);
   }
 
   private pointerMove(e: PointerEvent) {
@@ -247,7 +256,7 @@ export class Game {
         return;
       }
     }
-    this.placeHeld((e.clientX - this.down.x) / H, (this.down.y - e.clientY) / H);
+    this.placeHeld(e.clientX, e.clientY);
   }
 
   /** upward speed (screen heights / s) over the last `ms` of samples */
@@ -260,10 +269,22 @@ export class Game {
   }
 
   /** the ball rides up with your finger a little, so the drag feels held */
-  private placeHeld(dx: number, up: number) {
+  /**
+   * The held ball sits right under the cursor / finger: the pointer's ray onto
+   * the upright plane through the hand position, kept inside the cage. (It
+   * used to start at a fixed spot and move a third as far as the drag, so it
+   * never lined up with the pointer and was easy to drop.)
+   */
+  private placeHeld(px: number, py: number) {
     const b = this.held!;
-    const u = Math.max(0, Math.min(0.45, up));
-    b.pos.set(HOLD.x + dx * 0.35, HOLD.y + u * 0.32, HOLD.z - u * 0.25);
+    _ndc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1);
+    _ray.setFromCamera(_ndc, this.world.camera);
+    if (!_ray.ray.intersectPlane(_holdPlane, _hit)) return;
+    b.pos.set(
+      Math.max(-HOLD_X_MAX, Math.min(HOLD_X_MAX, _hit.x)),
+      Math.max(HOLD_Y_MIN, Math.min(HOLD_Y_MAX, _hit.y)),
+      HOLD.z,
+    );
   }
 
   private cancelHold() {
@@ -271,7 +292,7 @@ export class Game {
     if (!b) return;
     // claim a slot that's free NOW: while it was in your hand a returning ball
     // may have taken the one it came from, and the two ended up inside each other
-    b.slot = this.me!.cage.freeSlot();
+    b.slot = this.me!.cage.freeSlot(b);
     b.state = 'return';
     b.retFrom.copy(b.pos);
     b.retT = 0;

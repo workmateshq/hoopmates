@@ -8,7 +8,7 @@ import {
   BALL_R, BOARD_W, BOARD_Y0, BOARD_Y1, BOARD_Z, CAGE_BACK, CAGE_HALF, CAGE_TOP, COUNTER_BACK, COUNTER_FRONT,
   COUNTER_Y, RACK_SLOTS, RACK_Z, RAMP_FRONT, RAMP_RISE, RIM_R, RIM_TUBE, RIM_Y, RIM_Z, rampY,
 } from './consts';
-import { Scoreboard, boardTexture, consoleTexture, nameTag, type BoardState } from './textures';
+import { Scoreboard, boardTexture, consoleTexture, logo, nameTag, type BoardState } from './textures';
 
 /** cage spotlight. Was 34: on a real GPU the white backboard blew out into a bloom haze */
 const SPOT_ON = 9;
@@ -319,7 +319,7 @@ export class Cage {
   }
 
   drawBoard(s: BoardState) {
-    const key = `${s.score}|${Math.ceil(s.time)}|${s.best}|${s.banner}|${s.accent}|${s.name}`;
+    const key = `${s.score}|${Math.ceil(s.time)}|${s.best}|${s.banner}|${s.accent}|${s.name}|${logo.ready}`;
     if (key === this.boardKey) return;
     this.boardKey = key;
     this.board.draw(s);
@@ -341,9 +341,14 @@ export class Cage {
     return best;
   }
 
-  /** a free trough slot for a returning ball (nearest the middle first) */
-  freeSlot(): number {
-    const used = new Set(this.balls.filter((b) => b.state === 'rack' || b.state === 'return').map((b) => b.slot));
+  /**
+   * A free trough slot for `ball` (nearest the middle first). The ball itself
+   * never counts: it used to, once it was already marked 'return', so its OLD
+   * slot read as taken, every slot looked full, and it landed on the middle
+   * ball (the "balls inside each other" bug).
+   */
+  freeSlot(ball?: Ball): number {
+    const used = new Set(this.balls.filter((b) => b !== ball && (b.state === 'rack' || b.state === 'return')).map((b) => b.slot));
     const order = RACK_SLOTS.map((x, i) => [Math.abs(x), i]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
     for (const i of order) if (!used.has(i)) return i;
     return order[0];

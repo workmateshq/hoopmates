@@ -1,7 +1,11 @@
 /**
- * Every sound synthesised with WebAudio: no audio files. The context starts on
- * the first tap or key, which is when browsers allow sound.
+ * Sound effects. Most are synthesised with WebAudio; the swish and the buzzer
+ * are recordings (src/sfx), with the synth versions as a fallback until they
+ * have loaded. The context starts on the first tap or key, which is when
+ * browsers allow sound.
  */
+import swishUrl from '../sfx/swish.mp3';
+import buzzerUrl from '../sfx/buzzer.mp3';
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -23,8 +27,35 @@ function ctx(): AudioContext | null {
   return ac;
 }
 
+/** recorded samples, decoded once the context exists */
+const samples: Record<'swish' | 'buzzer', AudioBuffer | null> = { swish: null, buzzer: null };
+let samplesLoading = false;
+function loadSamples(a: AudioContext) {
+  if (samplesLoading) return;
+  samplesLoading = true;
+  for (const [k, url] of [['swish', swishUrl], ['buzzer', buzzerUrl]] as const) {
+    fetch(url).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b))
+      .then((buf) => { samples[k] = buf; })
+      .catch(() => { /* keep the synth version */ });
+  }
+}
+
+/** play a recorded sample; false if it isn't ready (so the caller can synth one) */
+function sample(k: keyof typeof samples, vol: number, rate = 1): boolean {
+  const a = ctx(), buf = samples[k];
+  if (!a || !master || !buf) return false;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = a.createGain();
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start();
+  return true;
+}
+
 export function unlockAudio() {
-  const kick = () => { ctx(); };
+  const kick = () => { const a = ctx(); if (a) loadSamples(a); };
   addEventListener('pointerdown', kick, { capture: true });
   addEventListener('keydown', kick, { capture: true });
 }
@@ -66,6 +97,8 @@ export function setFar(v: number) { far = v; }
 export const Sfx = {
   /** the net: a soft airy whoosh */
   swish(clean: boolean) {
+    // a hair of pitch variation so a run of baskets doesn't sound looped
+    if (sample('swish', (clean ? 1 : 0.75) * far, 0.96 + Math.random() * 0.08)) return;
     const t = now();
     noise(t, clean ? 0.32 : 0.24, 'bandpass', 3800, 0.9, (clean ? 0.5 : 0.32) * far, 0.02);
     noise(t + 0.03, 0.2, 'highpass', 6500, 0.7, 0.18 * far, 0.02);
@@ -107,6 +140,7 @@ export const Sfx = {
     tone(t, go ? 1320 : 880, go ? 0.4 : 0.16, 'square', 0.16);
   },
   buzzer() {
+    if (sample('buzzer', 0.9)) return;
     const t = now();
     tone(t, 155, 1.1, 'sawtooth', 0.32, 0.01);
     tone(t, 158, 1.1, 'square', 0.16, 0.01);

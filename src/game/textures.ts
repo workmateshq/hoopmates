@@ -139,6 +139,44 @@ export interface BoardState {
   name: string;
 }
 
+/** the logo for the scoreboards; boards redraw once it's in (Cage.drawBoard keys on it) */
+export const logo = { img: new Image(), ready: false };
+logo.img.onload = () => { logo.ready = true; };
+logo.img.src = `${import.meta.env.BASE_URL}logo.svg`;
+
+/**
+ * Felt: the cabinet's carpeted back panel and ramp. Fine fibre speckle and a
+ * soft nap at mid-scale over a flat colour (the material's colour tints it),
+ * plus a matching bump map so light catches the pile.
+ */
+export function feltMaps() {
+  const S = 512;
+  const r = rnd(11);
+  const { c, g } = canvas(S, S);
+  // near-white, so the material's colour comes through as it was
+  g.fillStyle = '#ececec'; g.fillRect(0, 0, S, S);
+  // nap: big soft blotches
+  for (let i = 0; i < 260; i++) {
+    const x = r() * S, y = r() * S, rad = 10 + r() * 34, v = r() < 0.5 ? 165 : 255;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(${v},${v},${v},0.32)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = gr;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.save(); g.translate(ox, oy); g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.restore(); }
+  }
+  // fibres: thousands of short random strokes
+  g.lineWidth = 1;
+  for (let i = 0; i < 40000; i++) {
+    const x = r() * S, y = r() * S, a = r() * Math.PI * 2, l = 1.5 + r() * 3.5, v = 115 + r() * 140;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.3 + r() * 0.4})`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  const map = tex(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const bump = tex(c, false);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  return { map, bump };
+}
+
 /**
  * The LED scoreboard over the backboard. Redrawn only when what it shows
  * changes (see Cage.drawBoard).
@@ -162,12 +200,11 @@ export class Scoreboard {
     g.strokeStyle = s.accent; g.lineWidth = 6; g.strokeRect(6, 6, W - 12, H - 12);
     const glow = (col: string, blur: number) => { g.shadowColor = col; g.shadowBlur = blur; };
     g.textBaseline = 'alphabetic';
-    // header: the game's name and the player's best
-    g.font = '900 34px system-ui, -apple-system, Segoe UI, sans-serif';
-    g.textAlign = 'left';
-    glow('#4d9bff', 14); g.fillStyle = '#7fb6ff'; g.fillText('HOOP', 28, 52);
-    const hw = g.measureText('HOOP').width;
-    glow('#ff9a3d', 14); g.fillStyle = '#ffb066'; g.fillText('MATES', 28 + hw + 4, 52);
+    // header: the logo (public/logo.svg) and the player's best
+    if (logo.ready) {
+      const lh = 40, lw = lh * (logo.img.naturalWidth / logo.img.naturalHeight || 3.94);
+      g.drawImage(logo.img, 24, 18, lw, lh);
+    }
     g.textAlign = 'right';
     g.font = '800 22px system-ui, sans-serif';
     glow('transparent', 0); g.fillStyle = '#9fb1d6';
