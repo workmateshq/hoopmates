@@ -66,6 +66,11 @@ export class World {
     // --- materials every cage shares ---------------------------------------------
     const bm = ballMaps();
     const ballMat = new THREE.MeshStandardMaterial({ map: bm.map, bumpMap: bm.bump, bumpScale: 1.2, roughness: 0.72, metalness: 0 });
+    // Cast from the ball's top, not its underside (three's default for a
+    // front-sided material is back faces). The underside sits within the
+    // shadow bias of the ramp where they touch, so the middle of the shadow
+    // came out lit and it read as a ring.
+    ballMat.shadowSide = THREE.FrontSide;
     // A painted ball texture, if one has been dropped in public/ball.png.
     new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}ball.png`, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
