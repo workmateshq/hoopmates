@@ -9,6 +9,13 @@ import buzzerUrl from '../sfx/buzzer.mp3';
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+const SFX_GAIN = 0.8;
+let sfxOn = true;
+/** the sound-effects toggle: every effect goes through `master` */
+export function setSfxOn(on: boolean) {
+  sfxOn = on;
+  if (master) master.gain.value = on ? SFX_GAIN : 0;
+}
 
 function ctx(): AudioContext | null {
   if (!ac) {
@@ -16,7 +23,7 @@ function ctx(): AudioContext | null {
     if (!AC) return null;
     ac = new AC();
     master = ac.createGain();
-    master.gain.value = 0.8;
+    master.gain.value = sfxOn ? SFX_GAIN : 0;
     const comp = ac.createDynamicsCompressor();
     master.connect(comp).connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);

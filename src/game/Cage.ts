@@ -100,15 +100,17 @@ export class Cage {
     box(W, COUNTER_Y, tz0 - COUNTER_BACK, sh.counter, 0, COUNTER_Y / 2, (COUNTER_BACK + tz0) / 2);
     // trough ends
     for (const s of [-1, 1]) box(0.06, 0.1, tz1 - tz0, sh.counter, s * 0.6, COUNTER_Y + 0.0, (tz0 + tz1) / 2);
-    // the slanted instruction strip on the counter's front edge
+    // the slanted instruction plaque, just in front of the balls where you look
+    // (it was on the counter's front edge, below the bottom of the screen)
     const strip = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, 0.13),
+      new THREE.PlaneGeometry(W * 0.62, 0.062),
       new THREE.MeshStandardMaterial({ map: consoleTexture(accentCss), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.18, emissiveMap: null }),
     );
     (strip.material as THREE.MeshStandardMaterial).emissiveMap = (strip.material as THREE.MeshStandardMaterial).map;
-    strip.position.set(0, COUNTER_Y + 0.02, COUNTER_FRONT + 0.035);
-    strip.rotation.x = -0.95;
+    strip.position.set(0, COUNTER_Y + 0.05 + 0.012, tz1 + 0.2);
+    strip.rotation.x = -1.05;
     strip.receiveShadow = true;
+    strip.visible = false;   // the how-to line is on screen now (UI .hm-tip)
     g.add(strip);
 
     // --- ramp ----------------------------------------------------------------
@@ -198,7 +200,8 @@ export class Cage {
     g.add(housing);
     const screen = new THREE.Mesh(
       new THREE.PlaneGeometry(1.24, 0.504),
-      new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: this.board.texture, emissiveIntensity: 1.25, roughness: 0.4 }),
+      // unlit: a lit screen caught the cage spotlight as a grey haze over the digits
+      new THREE.MeshBasicMaterial({ map: this.board.texture, color: 0xcfcfcf }),
     );
     screen.position.set(0, 3.13, BOARD_Z - 0.019);
     g.add(screen);

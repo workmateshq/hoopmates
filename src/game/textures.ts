@@ -122,10 +122,10 @@ export function consoleTexture(accent: string) {
   gr.addColorStop(0, '#16213d'); gr.addColorStop(1, '#0c1326');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   g.fillStyle = accent; g.fillRect(0, 0, W, 6);
-  g.font = 'italic 900 46px system-ui, -apple-system, Segoe UI, sans-serif';
+  g.font = 'italic 900 58px system-ui, -apple-system, Segoe UI, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#eaf2ff';
-  g.fillText('DRAG UP & RELEASE TO SHOOT', W / 2, H / 2 + 6);
+  g.fillText('DRAG AND RELEASE TO THROW', W / 2, H / 2 + 6);
   return tex(c);
 }
 

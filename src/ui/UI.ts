@@ -3,10 +3,11 @@
  * score chips and toasts during a round, and the results.
  */
 import './ui.css';
-import { ACCENTS } from '../game/consts';
+import { ACCENTS, ROUND_TIME } from '../game/consts';
 import type { Game, Standing } from '../game/Game';
 import { online, avatarUrl } from '../net/Online';
-import { Sfx } from '../audio/Sfx';
+import { setSfxOn, Sfx } from '../audio/Sfx';
+import { Music } from '../audio/Music';
 
 type Screen = 'title' | 'lobby' | 'results' | 'none';
 
@@ -26,6 +27,9 @@ function mark(parent: HTMLElement, small = false) {
   m.draggable = false;
   return m;
 }
+
+/** how long the how-to line stays up once play starts */
+const TIP_SECONDS = 10;
 
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -57,6 +61,7 @@ export class UI {
   constructor(private game: Game) {
     this.screens = { title: this.buildTitle(), lobby: this.buildLobby(), results: this.buildResults() };
     this.buildHud();
+    this.buildSoundToggles();
     online.onChange = () => this.syncOnline();
     online.onRound = (lineup) => {
       this.game.setupOnline(lineup);
@@ -84,6 +89,48 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- title
+
+  /**
+   * Music and sound-effects on/off, top right on every screen, like Candymates.
+   * Each player's choice is remembered on their device and only affects them.
+   */
+  private buildSoundToggles() {
+    const read = (k: string) => { try { return localStorage.getItem(`hoopmates-${k}`) !== 'off'; } catch { return true; } };
+    const prefs = { music: read('music'), sfx: read('sfx') };
+    const box = el('div', 'hm-sound', this.root);
+    const ICONS = {
+      music: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/><path class="off-slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+      sfx: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on-waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off-slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    };
+    const LABELS = { music: 'Music', sfx: 'Sound effects' };
+    const btns = {} as Record<'music' | 'sfx', HTMLButtonElement>;
+    const apply = () => {
+      Music.setMuted(!prefs.music);
+      setSfxOn(prefs.sfx);
+      for (const k of ['music', 'sfx'] as const) {
+        const on = prefs[k];
+        btns[k].setAttribute('aria-pressed', String(on));
+        btns[k].classList.toggle('off', !on);
+        btns[k].title = `${LABELS[k]} ${on ? 'on' : 'off'} (click to turn ${on ? 'off' : 'on'})`;
+      }
+    };
+    for (const k of ['music', 'sfx'] as const) {
+      const b = el('button', 'hm-sound-btn', box) as HTMLButtonElement;
+      b.type = 'button';
+      b.setAttribute('aria-label', LABELS[k]);
+      b.innerHTML = ICONS[k];
+      // don't let the press reach the game (it would pick up a ball)
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => {
+        prefs[k] = !prefs[k];
+        try { localStorage.setItem(`hoopmates-${k}`, prefs[k] ? 'on' : 'off'); } catch { /* private mode */ }
+        apply();
+        if (e.detail) b.blur();
+      });
+      btns[k] = b;
+    }
+    apply();
+  }
 
   private buildTitle() {
     const s = el('div', 'hm-screen', this.root);
@@ -211,7 +258,7 @@ export class UI {
       this.game.startCountdown();
       this.show('none');
     };
-    this.exitBtn = el('div', 'hm-btn', row, 'Menu');
+    this.exitBtn = el('div', 'hm-btn', row, 'Home');
     this.exitBtn.onclick = () => {
       if (online.inRoom) { this.leaveRoom(); return; }
       this.game.toMenu();
@@ -234,7 +281,7 @@ export class UI {
     });
     this.resBest.textContent = `Your best: ${this.game.best}`;
     const inRoom = online.inRoom;
-    this.exitBtn.textContent = inRoom ? 'Leave room' : 'Menu';
+    this.exitBtn.textContent = inRoom ? 'Leave room' : 'Home';
     if (inRoom) {
       const [nr, na] = online.readyCount;
       this.againBtn.textContent = online.ready ? `Waiting ${nr}/${na}` : 'Play again';
@@ -249,10 +296,14 @@ export class UI {
 
   // ---------------------------------------------------------------- HUD
 
+  private tipEl!: HTMLDivElement;
+
   private buildHud() {
     this.hud = el('div', 'hm-hud', this.root);
     this.chips = el('div', 'hm-board', this.hud);
     this.toastEl = el('div', 'hm-toast', this.hud);
+    // the how-to line, under the balls (a 3D plaque there got cut off on wide screens)
+    this.tipEl = el('div', 'hm-tip', this.hud, 'Drag and release to throw');
     const quit = el('div', 'hm-btn hm-quit', this.hud, online.inRoom ? 'Leave' : 'Quit');
     quit.onclick = () => {
       if (online.inRoom) { this.leaveRoom(); return; }
@@ -273,6 +324,10 @@ export class UI {
   /** the live score chips, rebuilt only when a score or the order changes */
   update() {
     if (this.screen !== 'none') return;
+    // the how-to line: through the countdown and the first 10 s of play, then it fades
+    const g = this.game;
+    const tip = g.phase === 'countdown' || (g.phase === 'playing' && g.timeLeft > ROUND_TIME - TIP_SECONDS);
+    this.tipEl.classList.toggle('on', tip);
     const seats = this.game.seats.filter((s) => s.kind !== 'empty');
     const key = seats.map((s) => s.id + ':' + s.score).join('|');
     if (key === this.chipKey) return;

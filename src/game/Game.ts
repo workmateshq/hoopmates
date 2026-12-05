@@ -119,9 +119,9 @@ export class Game {
     this.world.layout(3, 1);
     const c = this.world.cages;
     this.seats = [
-      { id: 'cpu1', name: 'Rookie Ray', score: 0, cage: c[0], kind: 'bot', skill: 0.075, pace: 2.3, nextShot: 1.8 },
+      { id: 'cpu1', name: 'Rookie Ray', score: 0, cage: c[0], kind: 'bot', skill: 0.067, pace: 1.1, nextShot: 1.4 },
       { id: 'me', name: name || 'You', score: 0, cage: c[1], kind: 'me' },
-      { id: 'cpu2', name: 'Swish Sam', score: 0, cage: c[2], kind: 'bot', skill: 0.06, pace: 2.0, nextShot: 2.6 },
+      { id: 'cpu2', name: 'Swish Sam', score: 0, cage: c[2], kind: 'bot', skill: 0.05, pace: 1.0, nextShot: 2 },
     ];
     this.dressCages();
   }

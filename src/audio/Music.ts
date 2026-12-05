@@ -14,6 +14,7 @@ const LEVEL_RESULTS = 0.3;
 let round = -1;
 let el: HTMLAudioElement | null = null;
 let fadeTimer = 0;
+let muted = false;
 
 function fadeTo(target: number, secs: number, then?: () => void) {
   clearInterval(fadeTimer);
@@ -28,6 +29,8 @@ function fadeTo(target: number, secs: number, then?: () => void) {
 }
 
 export const Music = {
+  /** the music toggle */
+  setMuted(m: boolean) { muted = m; if (el) el.muted = m; },
   /** a round is starting: the next track, from the top */
   nextRound() {
     clearInterval(fadeTimer);
@@ -36,6 +39,7 @@ export const Music = {
     el = new Audio(TRACKS[round]);
     el.loop = true;          // a track shorter than a round just carries on
     el.volume = LEVEL_ROUND;
+    el.muted = muted;
     void el.play().catch(() => { /* no gesture yet: stays silent */ });
   },
   /** the round is over: sit under the results */
