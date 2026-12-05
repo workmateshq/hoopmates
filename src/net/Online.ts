@@ -6,9 +6,8 @@
  * Each player shoots in their own cage; nobody simulates anyone else's score.
  */
 import { Net, normaliseRoomName } from './Net';
-import { MAX_PLAYERS, cleanName, type LobbyPayload, type RoomPlayer } from './Room';
+import { MAX_PLAYERS, type LobbyPayload, type RoomPlayer } from './Room';
 
-const NAME_KEY = 'hoopmates.name';
 
 export function avatarUrl(name: string) {
   return `https://api.dicebear.com/10.x/initial-face/svg?seed=${encodeURIComponent(name || 'player')}`;
@@ -42,12 +41,11 @@ class Online {
     this.net.on('disconnect', (why: string) => this.closed(why));
   }
 
-  get name(): string {
-    try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
-  }
-  set name(v: string) {
-    try { localStorage.setItem(NAME_KEY, cleanName(v)); } catch { /* private mode */ }
-  }
+  /**
+   * The name the room gave you (nobody types one). Kept so that re-entering a
+   * link room after its host leaves asks for the same name back.
+   */
+  name = '';
 
   get inRoom() { return !!this.lobby; }
   get isHost() { return !!this.lobby && this.lobby.hostId === this.myId; }
@@ -75,6 +73,7 @@ class Online {
     if (res.ok) {
       this.myId = res.playerId;
       this.lobby = { roomCode: res.roomCode, hostId: res.hostId, phase: res.phase, players: res.players };
+      this.name = this.lobby.players.find((p) => p.id === this.myId)?.name ?? this.name;
       this.status = '';
     } else if (res.error !== 'Cancelled.') {
       this.error = res.error;

@@ -33,7 +33,6 @@ export class UI {
   private root = document.getElementById('ui')!;
   private screens: Record<Exclude<Screen, 'none'>, HTMLDivElement>;
   private screen: Screen = 'title';
-  private nameInput!: HTMLInputElement;
   private codeInput!: HTMLInputElement;
   private status!: HTMLDivElement;
   private titleBtns: HTMLElement[] = [];
@@ -73,7 +72,7 @@ export class UI {
       this.linkRoom = q;
       this.linkBtn.textContent = `Join room ${q.toUpperCase()}`;
       this.linkBtn.style.display = '';
-      if (online.name) void online.enter(q, online.name);
+      void online.enter(q, '');   // straight in: the room hands out names
     }
     this.show('title');
   }
@@ -91,26 +90,19 @@ export class UI {
     const p = el('div', 'hm-panel', s);
     mark(p);
     el('div', 'hm-tag', p, 'Arcade hoops with your mates');
-    this.nameInput = el('input', 'hm-input', p) as HTMLInputElement;
-    this.nameInput.placeholder = 'Your name';
-    this.nameInput.maxLength = 14;
-    this.nameInput.value = online.name;
-    this.nameInput.addEventListener('input', () => this.nameInput.classList.remove('bad'));
     this.linkBtn = el('div', 'hm-btn primary', p, 'Join room');
     this.linkBtn.style.display = 'none';
-    this.linkBtn.onclick = () => { const n = this.needName(); if (n) void online.enter(this.linkRoom, n); };
+    this.linkBtn.onclick = () => void online.enter(this.linkRoom, '');
     const row = el('div', 'hm-row', p);
     const solo = el('div', 'hm-btn primary', row, 'Play solo');
     solo.onclick = () => {
-      const n = this.nameInput.value.trim();
-      if (n) online.name = n;
       Sfx.ui();
-      this.game.setupSolo(n || 'You');
+      this.game.setupSolo('You');
       this.game.startCountdown();
       this.show('none');
     };
     const create = el('div', 'hm-btn', row, 'Create room');
-    create.onclick = () => { const n = this.needName(); if (n) void online.create(n); };
+    create.onclick = () => void online.create('');
     const join = el('div', 'hm-join', p);
     this.codeInput = el('input', 'hm-input', join) as HTMLInputElement;
     this.codeInput.placeholder = 'CODE';
@@ -118,23 +110,13 @@ export class UI {
     this.codeInput.addEventListener('input', () => { this.codeInput.value = this.codeInput.value.toUpperCase().replace(/[^A-Z]/g, ''); });
     const jb = el('div', 'hm-btn', join, 'Join room');
     jb.onclick = () => {
-      const n = this.needName();
-      if (!n) return;
       if (this.codeInput.value.length !== 4) { this.codeInput.classList.add('bad'); setTimeout(() => this.codeInput.classList.remove('bad'), 400); return; }
-      void online.join(this.codeInput.value, n);
+      void online.join(this.codeInput.value, '');
     };
     this.status = el('div', 'hm-status', p);
     el('div', 'hm-hint', p, 'Drag up & release, or click a ball and flick up');
     this.titleBtns = [solo, create, jb, this.linkBtn];
     return s;
-  }
-
-  private needName(): string {
-    const n = this.nameInput.value.trim();
-    if (!n) { this.nameInput.classList.add('bad'); this.nameInput.focus(); return ''; }
-    online.name = n;
-    Sfx.ui();
-    return n;
   }
 
   // ---------------------------------------------------------------- lobby
@@ -165,7 +147,7 @@ export class UI {
 
   private leaveRoom() {
     online.leave();
-    this.game.setupSolo(online.name);
+    this.game.setupSolo('You');
     this.game.toMenu();
     this.show('title');
   }
@@ -178,7 +160,7 @@ export class UI {
     if (!l) {
       // the room closed under us
       if (this.screen === 'lobby' || (this.screen === 'results' && this.game.seats.some((s) => s.kind === 'remote'))) {
-        this.game.setupSolo(online.name);
+        this.game.setupSolo('You');
         this.game.toMenu();
         this.show('title');
       }

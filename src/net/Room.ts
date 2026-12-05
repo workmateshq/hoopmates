@@ -22,6 +22,15 @@ export function generateRoomCode(): string {
   return code;
 }
 
+/**
+ * Everyone gets a name from here when they join (nobody types one), like
+ * Candymates' sweet names. Short, basketball, nothing that doubles as an insult.
+ */
+export const HOOP_NAMES = [
+  'DUNK', 'LAYUP', 'BUCKET', 'JUMPER', 'ALLEY', 'OOP', 'DIME', 'HOOK', 'FADE', 'BANK',
+  'BOARDS', 'SPLASH', 'NOTHIN', 'NET', 'TRIPLE', 'BOUNCE', 'CROSS', 'STEAL', 'BLOCK', 'ROCKET',
+];
+
 export function cleanName(name: unknown): string {
   return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Player';
 }
@@ -58,13 +67,13 @@ export class GameRoom {
     if (this.players.has(id)) return { ok: false, error: 'Already in this room.' };
     if (this.players.size >= MAX_PLAYERS) return { ok: false, error: 'This room is full (eight players).' };
     if (this.phase === 'round') return { ok: false, error: 'A round is under way in this room. Try again when it ends.' };
-    let n = cleanName(name);
-    const taken = new Set([...this.players.values()].map((p) => p.name.toLowerCase()));
-    if (taken.has(n.toLowerCase())) {
-      let i = 2;
-      while (taken.has(`${n} ${i}`.toLowerCase())) i++;
-      n = `${n.slice(0, 11)} ${i}`;
-    }
+    // `name` is only a preference: the name you had before the room changed
+    // hands keeps you as you. Otherwise a free one from the list, at random.
+    const used = new Set([...this.players.values()].map((p) => p.name));
+    const free = HOOP_NAMES.filter((x) => !used.has(x));
+    const want = String(name ?? '').trim().toUpperCase();
+    let n = free.includes(want) ? want : free[Math.floor(Math.random() * free.length)];
+    if (!n) { let i = 1; while (used.has(`PLAYER ${i}`)) i++; n = `PLAYER ${i}`; }
     this.players.set(id, { id, name: n, ready: false, score: 0 });
     this.order.push(id);
     if (!this.hostId) this.hostId = id;
