@@ -128,6 +128,14 @@ export class Game {
 
   /** online: one cage per player in lobby order, yours where your slot is */
   setupOnline(lineup: RoomPlayer[]) {
+    // On your own in a room: play it like solo — the middle hoop, a CPU either
+    // side — but stay "online" so the room's round flow (scores, results,
+    // ready-up for the next round) still runs.
+    if (lineup.length === 1 && lineup[0].id === online.myId) {
+      this.setupSolo(lineup[0].name);
+      this.online = true;
+      return;
+    }
     this.online = true;
     const mine = Math.max(0, lineup.findIndex((p) => p.id === online.myId));
     this.world.layout(lineup.length, mine);
