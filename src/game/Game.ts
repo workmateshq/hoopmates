@@ -10,6 +10,7 @@ import type { Ball, Cage } from './Cage';
 import { idealLaunch, spinBalls, stepCage, type PhysEvents } from './Physics';
 import type { World } from './World';
 import { Sfx, setFar } from '../audio/Sfx';
+import { Music } from '../audio/Music';
 import { online, avatarUrl, type ShotMsg } from '../net/Online';
 import type { RoomPlayer } from '../net/Room';
 
@@ -23,6 +24,8 @@ export interface Seat {
   kind: 'me' | 'bot' | 'remote' | 'empty';
   /** CPU only: how steady its hands are, and when it next shoots */
   skill?: number;
+  /** seconds between a CPU's shots (plus up to `pace` again at random) */
+  pace?: number;
   nextShot?: number;
 }
 
@@ -107,9 +110,9 @@ export class Game {
     this.world.layout(3, 1);
     const c = this.world.cages;
     this.seats = [
-      { id: 'cpu1', name: 'Rookie Ray', score: 0, cage: c[0], kind: 'bot', skill: 0.06, nextShot: 1 },
+      { id: 'cpu1', name: 'Rookie Ray', score: 0, cage: c[0], kind: 'bot', skill: 0.075, pace: 2.3, nextShot: 1.8 },
       { id: 'me', name: name || 'You', score: 0, cage: c[1], kind: 'me' },
-      { id: 'cpu2', name: 'Swish Sam', score: 0, cage: c[2], kind: 'bot', skill: 0.04, nextShot: 1.6 },
+      { id: 'cpu2', name: 'Swish Sam', score: 0, cage: c[2], kind: 'bot', skill: 0.06, pace: 2.0, nextShot: 2.6 },
     ];
     this.dressCages();
   }
@@ -155,12 +158,14 @@ export class Game {
     this.countdown = COUNTDOWN;
     this.lastBeep = COUNTDOWN + 1;
     this.phase = 'countdown';
+    Music.nextRound();
     this.banner = '';
     online.roundLive = this.online;
   }
 
   toMenu() {
     this.phase = 'menu';
+    Music.stop();
     this.held = null;
     online.roundLive = false;
     for (const s of this.seats) s.cage.resetBalls();
@@ -168,6 +173,7 @@ export class Game {
 
   private end() {
     this.phase = 'over';
+    Music.results();
     this.overT = 0;
     this.held = null;
     Sfx.buzzer();
@@ -263,6 +269,9 @@ export class Game {
   private cancelHold() {
     const b = this.held;
     if (!b) return;
+    // claim a slot that's free NOW: while it was in your hand a returning ball
+    // may have taken the one it came from, and the two ended up inside each other
+    b.slot = this.me!.cage.freeSlot();
     b.state = 'return';
     b.retFrom.copy(b.pos);
     b.retT = 0;
@@ -475,7 +484,10 @@ export class Game {
     if (seat.nextShot > 0) return;
     const b = seat.cage.takeRackBall();
     if (!b) { seat.nextShot = 0.2; return; }
-    seat.nextShot = (this.phase === 'menu' ? 1.6 : 0.62) + Math.random() * 0.55;
+    // Human pace: a person picks up, aims and flicks about every 1.5-2.5 s.
+    // (At 0.6-1.2 s the CPUs out-scored real players two to one.)
+    const pace = seat.pace ?? 1.6;
+    seat.nextShot = (this.phase === 'menu' ? 2.2 : pace) + Math.random() * pace * 0.6;
     b.pos.set(HOLD.x + (Math.random() - 0.5) * 0.06, HOLD.y + 0.12, HOLD.z - 0.08);
     const sk = seat.skill ?? 0.05;
     _from.copy(b.pos);
