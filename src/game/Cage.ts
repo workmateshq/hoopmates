@@ -10,6 +10,10 @@ import {
 } from './consts';
 import { Scoreboard, boardTexture, consoleTexture, nameTag, type BoardState } from './textures';
 
+/** cage spotlight. Was 34: on a real GPU the white backboard blew out into a bloom haze */
+const SPOT_ON = 9;
+const SPOT_OFF = 3;
+
 export type BallState = 'rack' | 'held' | 'flying' | 'return';
 
 export interface Ball {
@@ -138,7 +142,8 @@ export class Cage {
     // --- hoop: backboard, rim, net -----------------------------------------
     const bh = BOARD_Y1 - BOARD_Y0;
     const boardMats = [sh.darkMetal, sh.darkMetal, sh.darkMetal, sh.darkMetal,
-      new THREE.MeshPhysicalMaterial({ map: sh.boardTex, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15 }), sh.darkMetal];
+      // satin, not gloss: a glossy board mirrored the spot straight down the shooter's eyeline
+      new THREE.MeshPhysicalMaterial({ map: sh.boardTex, roughness: 0.62, clearcoat: 0.2, clearcoatRoughness: 0.55 }), sh.darkMetal];
     const board = new THREE.Mesh(new THREE.BoxGeometry(BOARD_W, bh, 0.03), boardMats);
     board.position.set(0, BOARD_Y0 + bh / 2, BOARD_Z - 0.015);
     board.castShadow = true; board.receiveShadow = true;
@@ -231,6 +236,8 @@ export class Cage {
 
     const netMat = new THREE.MeshStandardMaterial({
       map: sh.netTex, alphaMap: null, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.9, depthWrite: true,
+      // steel-grey mesh: bright white netting under the spot washed the frame out
+      color: 0x7d879c,
     });
     const sideLen = (COUNTER_BACK + 0.6) - CAGE_BACK;
     const sideH = CAGE_TOP - COUNTER_Y;
@@ -253,7 +260,7 @@ export class Cage {
     }
 
     // --- the light over the cage ---------------------------------------------
-    const spot = new THREE.SpotLight(0xfff1e0, 34, 9, 0.78, 0.55, 2);
+    const spot = new THREE.SpotLight(0xfff1e0, SPOT_ON, 9, 0.78, 0.55, 2);
     spot.position.set(0, CAGE_TOP - 0.12, -0.35);
     spot.target.position.set(0, 1.6, -2.4);
     spot.shadow.mapSize.set(1024, 1024);
@@ -296,7 +303,7 @@ export class Cage {
   /** an empty cage is dimmed and its neon off */
   setActive(on: boolean) {
     for (const m of this.neonMats) m.emissiveIntensity = on ? 2.4 : 0.25;
-    this.spot.intensity = on ? 34 : 9;
+    this.spot.intensity = on ? SPOT_ON : SPOT_OFF;
   }
 
   setNameTag(name: string, avatar?: HTMLImageElement) {

@@ -40,7 +40,7 @@ export const BACK_WALL_Z = -3.0;
 
 /** where a held ball sits before it is thrown */
 export const HOLD = { x: 0, y: 1.13, z: -0.38 };
-export const CAMERA = { x: 0, y: 1.46, z: 0.42, lookY: 1.86, lookZ: -2.6 };
+export const CAMERA = { x: 0, y: 1.5, z: 0.66, lookY: 1.62, lookZ: -2.6 };
 
 export const GRAVITY = 9.81;
 export const ROUND_TIME = 60;

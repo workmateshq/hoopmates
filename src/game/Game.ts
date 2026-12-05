@@ -38,6 +38,10 @@ const POWER_KEEP = 0.35;
 /** sideways: a little wobble in a straight swipe is ignored */
 const AIM_DEADZONE = 0.14;
 const AIM_KEEP = 0.45;
+/** stuck-to-the-mouse ball: upward speed (screen heights / s) that counts as a flick */
+const STICKY_FLICK = 0.8;
+/** a 60 ms peak reads hotter than the 100 ms average a drag is judged on */
+const STICKY_PEAK_SCALE = 0.75;
 const LAUNCH_ANGLE = (60 * Math.PI) / 180;
 const BEST_KEY = 'hoopmates.best';
 
@@ -60,10 +64,13 @@ export class Game {
   private overT = 0;
   private t = 0;
   private held: Ball | null = null;
+  /** the held ball follows the mouse with no button down (after a click) */
+  private sticky = false;
+  private flickPeak = 0;
   private samples: { t: number; x: number; y: number }[] = [];
   /** last flick, for the test harness */
   lastFlick = { vy: 0, up: 0, power: 0 };
-  private down: { x: number; y: number } | null = null;
+  private down: { x: number; y: number; t: number } | null = null;
   private lastBeep = 0;
   private online = false;
   /** each ball's previous state, to catch a miss (flying -> return unscored) */
@@ -189,15 +196,26 @@ export class Game {
   private canShoot() { return this.phase === 'playing' || this.phase === 'menu'; }
 
   private pointerDown(e: PointerEvent) {
-    if (!this.canShoot() || this.held) return;
+    if (!this.canShoot()) return;
+    const now = performance.now();
+    if (this.held) {
+      // A ball stuck to the mouse: pressing again turns it into a normal
+      // drag-and-release from here.
+      if (!this.sticky) return;
+      this.sticky = false;
+      this.down = { x: e.clientX, y: e.clientY, t: now };
+      this.samples = [{ t: now, x: e.clientX, y: e.clientY }];
+      return;
+    }
     const me = this.me;
     if (!me) return;
     const b = me.cage.takeRackBall();
     if (!b) return;
     b.state = 'held';
     this.held = b;
-    this.down = { x: e.clientX, y: e.clientY };
-    this.samples = [{ t: performance.now(), x: e.clientX, y: e.clientY }];
+    this.sticky = false;
+    this.down = { x: e.clientX, y: e.clientY, t: now };
+    this.samples = [{ t: now, x: e.clientX, y: e.clientY }];
     this.placeHeld(0, 0);
   }
 
@@ -207,7 +225,32 @@ export class Game {
     this.samples.push({ t: now, x: e.clientX, y: e.clientY });
     while (this.samples.length > 2 && now - this.samples[0].t > 160) this.samples.shift();
     const H = innerHeight;
+    if (this.sticky) {
+      // Stuck to the mouse: the ball follows it, and moving down just re-bases
+      // the flick, so you can line up without a button held.
+      if (e.clientY > this.down.y) { this.down.y = e.clientY; this.flickPeak = 0; }
+      const vy = this.flickSpeed(now, 60);
+      if (vy > STICKY_FLICK) this.flickPeak = Math.max(this.flickPeak, vy);
+      const up = (this.down.y - e.clientY) / H;
+      // The flick is over once the mouse slows right down, or has gone far
+      // enough: that's the release.
+      if (this.flickPeak > 0 && (vy < this.flickPeak * 0.35 || up > 0.5)) {
+        // judged on the flick's peak: by the time the mouse has slowed, the
+        // last 100 ms are mostly the slow-down
+        this.release(now, e.clientX, e.clientY, this.flickPeak * STICKY_PEAK_SCALE);
+        return;
+      }
+    }
     this.placeHeld((e.clientX - this.down.x) / H, (this.down.y - e.clientY) / H);
+  }
+
+  /** upward speed (screen heights / s) over the last `ms` of samples */
+  private flickSpeed(now: number, ms: number) {
+    let i = this.samples.length - 1;
+    while (i > 0 && now - this.samples[i - 1].t < ms) i--;
+    const a = this.samples[Math.max(0, i - 1)], z = this.samples[this.samples.length - 1];
+    const dt = Math.max(0.008, (z.t - a.t) / 1000);
+    return (a.y - z.y) / innerHeight / dt;
   }
 
   /** the ball rides up with your finger a little, so the drag feels held */
@@ -224,23 +267,43 @@ export class Game {
     b.retFrom.copy(b.pos);
     b.retT = 0;
     this.held = null;
+    this.sticky = false;
     this.down = null;
   }
 
   private pointerUp(e: PointerEvent) {
     const b = this.held;
-    if (!b || !this.down) return;
+    if (!b || !this.down || this.sticky) return;
     const now = performance.now();
-    this.samples.push({ t: now, x: e.clientX, y: e.clientY });
     const H = innerHeight;
-    const totalUp = (this.down.y - e.clientY) / H;
+    // A click (press and let go without moving): the ball sticks to the mouse,
+    // and a flick up throws it. Easier than holding the button through a drag.
+    const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) / H;
+    if (moved < 0.025 && now - this.down.t < 400) {
+      this.sticky = true;
+      this.flickPeak = 0;
+      this.down = { x: e.clientX, y: e.clientY, t: now };
+      this.samples = [{ t: now, x: e.clientX, y: e.clientY }];
+      return;
+    }
+    this.release(now, e.clientX, e.clientY);
+  }
+
+  /** let go of the held ball at (x, y): a shot if it was a flick, else it rolls back */
+  private release(now: number, x: number, y: number, vyOverride?: number) {
+    const b = this.held;
+    if (!b || !this.down) return;
+    this.samples.push({ t: now, x, y });
+    const H = innerHeight;
+    const totalUp = (this.down.y - y) / H;
     // the flick: speed over the last ~100 ms of the drag
     let i = this.samples.length - 1;
     while (i > 0 && now - this.samples[i - 1].t < 100) i--;
     const a = this.samples[Math.max(0, i - 1)], z = this.samples[this.samples.length - 1];
     const dt = Math.max(0.016, (z.t - a.t) / 1000);
-    const vy = (a.y - z.y) / H / dt;
-    const vx = (z.x - a.x) / H / dt;
+    const vy = vyOverride ?? (a.y - z.y) / H / dt;
+    const vx = vyOverride ? 0 : (z.x - a.x) / H / dt;
+    this.sticky = false;
     if (totalUp < 0.06 || vy < 0.35) { this.cancelHold(); return; }
     this.held = null;
     this.down = null;

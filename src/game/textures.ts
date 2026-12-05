@@ -89,7 +89,7 @@ export function netTexture() {
 export function boardTexture() {
   const W = 512, H = 340;
   const { c, g } = canvas(W, H);
-  g.fillStyle = '#f4f6fb'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#d9dfea'; g.fillRect(0, 0, W, H);
   const gr = g.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(180,195,220,0.35)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
