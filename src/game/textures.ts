@@ -238,7 +238,7 @@ export function nameTag(name: string, accent: string, avatar?: HTMLImageElement)
   const draw = () => {
     g.clearRect(0, 0, 512, 112);
     g.fillStyle = 'rgba(8,14,30,0.82)';
-    g.beginPath(); g.roundRect(4, 8, 504, 96, 48); g.fill();
+    g.beginPath(); g.roundRect(4, 8, 504, 96, 16); g.fill();
     g.strokeStyle = accent; g.lineWidth = 5; g.stroke();
     g.save(); g.beginPath(); g.arc(56, 56, 38, 0, 7); g.clip();
     g.fillStyle = accent; g.fillRect(18, 18, 76, 76);
