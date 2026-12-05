@@ -12,7 +12,7 @@ import type { World } from './World';
 import { Sfx, setFar } from '../audio/Sfx';
 import { Music } from '../audio/Music';
 import { online, avatarUrl, type ShotMsg } from '../net/Online';
-import type { RoomPlayer } from '../net/Room';
+import { HOOP_NAMES, type RoomPlayer } from '../net/Room';
 
 export type Phase = 'menu' | 'countdown' | 'playing' | 'over';
 
@@ -118,10 +118,14 @@ export class Game {
     this.online = false;
     this.world.layout(3, 1);
     const c = this.world.cages;
+    // the two CPUs borrow a pair of legends' names, different every game
+    const pool = HOOP_NAMES.filter((n) => n !== name);
+    const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const b = pool[Math.floor(Math.random() * pool.length)];
     this.seats = [
-      { id: 'cpu1', name: 'Rookie Ray', score: 0, cage: c[0], kind: 'bot', skill: 0.067, pace: 1.1, nextShot: 1.4 },
+      { id: 'cpu1', name: a, score: 0, cage: c[0], kind: 'bot', skill: 0.067, pace: 1.1, nextShot: 1.4 },
       { id: 'me', name: name || 'You', score: 0, cage: c[1], kind: 'me' },
-      { id: 'cpu2', name: 'Swish Sam', score: 0, cage: c[2], kind: 'bot', skill: 0.05, pace: 1.0, nextShot: 2 },
+      { id: 'cpu2', name: b, score: 0, cage: c[2], kind: 'bot', skill: 0.05, pace: 1.0, nextShot: 2 },
     ];
     this.dressCages();
   }
