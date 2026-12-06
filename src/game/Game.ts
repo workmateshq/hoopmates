@@ -118,7 +118,7 @@ export class Game {
     this.online = false;
     this.world.layout(3, 1);
     const c = this.world.cages;
-    // the two CPUs borrow a pair of legends' names, different every game
+    // the two CPUs get a pair of the room names, different every game
     const pool = HOOP_NAMES.filter((n) => n !== name);
     const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     const b = pool[Math.floor(Math.random() * pool.length)];

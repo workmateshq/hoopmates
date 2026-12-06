@@ -24,14 +24,14 @@ export function generateRoomCode(): string {
 
 /**
  * Everyone gets a name from here when they join (nobody types one), like
- * Candymates' sweet names: basketball greats, by surname (or the name everyone
- * knows them by). The second row are Australians who've played in the NBL.
- * Max 14 characters (cleanName).
+ * Candymates' sweet names: fictional ballers' surnames — the kind you'd read on
+ * the back of any pro jersey, picked to avoid real stars (no real players, so
+ * nobody's name or endorsement is implied). Max 14 characters (cleanName).
  */
 export const HOOP_NAMES = [
-  'JORDAN', 'CURRY', 'BRYANT', 'JAMES', "O'NEAL", 'DUNCAN', 'BIRD', 'MAGIC', 'IVERSON', 'DURANT',
-  'JOKIC', 'GIANNIS', 'HARDEN', 'WEMBY', 'KAREEM', 'OLAJUWON', 'NOWITZKI', 'PIPPEN', 'RODMAN', 'BARKLEY',
-  'GAZE', 'BOGUT', 'GIDDEY', 'DELLAVEDOVA',
+  'HOLLOWAY', 'BRANTLEY', 'CALDWELL', 'WHITAKER', 'MCCRAY', 'DAWKINS', 'FAIRLEY', 'GREER',
+  'HARGROVE', 'KENDRICK', 'LATTIMORE', 'MERRIWEATHER', 'OKONKWO', 'QUARLES', 'DORSEY', 'TOWNSEND',
+  'ELLISON', 'NWOSU', 'BARKSDALE', 'CROCKETT', 'PRUITT', 'SIMMS', 'VANCE', 'GADSDEN',
 ];
 
 export function cleanName(name: unknown): string {
