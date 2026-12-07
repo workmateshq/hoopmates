@@ -127,11 +127,12 @@ export class World {
   }
 
   /**
-   * `n` cages in a row, with `mine` the one the camera stands in. A solo game
-   * still has a cage either side of you, so the hall never looks empty.
+   * `n` cages in a row, with `mine` the one the camera stands in. There are
+   * always four (a game's most), the spare ones dark, so you can see how many
+   * can play.
    */
   layout(n: number, mine: number) {
-    const total = Math.max(n, 3);
+    const total = Math.max(n, 4);
     while (this.cages.length < total) {
       const c = new Cage(this.cages.length, ACCENTS[this.cages.length % ACCENTS.length], this.shared);
       this.scene.add(c.group);

@@ -113,10 +113,10 @@ export class Game {
 
   // ---------------------------------------------------------------- setup
 
-  /** you in the middle, a CPU either side */
+  /** you with a CPU either side, and the fourth cage open */
   setupSolo(name: string) {
     this.online = false;
-    this.world.layout(3, 1);
+    this.world.layout(4, 1);
     const c = this.world.cages;
     // the two CPUs get a pair of the room names, different every game
     const pool = HOOP_NAMES.filter((n) => n !== name);
@@ -126,6 +126,7 @@ export class Game {
       { id: 'cpu1', name: a, score: 0, cage: c[0], kind: 'bot', skill: 0.067, pace: 1.1, nextShot: 1.4 },
       { id: 'me', name: name || 'You', score: 0, cage: c[1], kind: 'me' },
       { id: 'cpu2', name: b, score: 0, cage: c[2], kind: 'bot', skill: 0.05, pace: 1.0, nextShot: 2 },
+      { id: 'empty3', name: '', score: 0, cage: c[3], kind: 'empty' },
     ];
     this.dressCages();
   }

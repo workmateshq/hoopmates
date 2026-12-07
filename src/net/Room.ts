@@ -12,7 +12,7 @@
  * Phases: 'lobby' (gathering; mates can join) and 'round' (nobody new joins).
  */
 
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 4;
 /** no I or O, so a code read aloud cannot be misheard */
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -68,7 +68,7 @@ export class GameRoom {
 
   join(id: string, name: unknown): { ok: true; payload: LobbyPayload & { playerId: string } } | { ok: false; error: string } {
     if (this.players.has(id)) return { ok: false, error: 'Already in this room.' };
-    if (this.players.size >= MAX_PLAYERS) return { ok: false, error: 'This room is full (eight players).' };
+    if (this.players.size >= MAX_PLAYERS) return { ok: false, error: 'This room is full (four players).' };
     if (this.phase === 'round') return { ok: false, error: 'A round is under way in this room. Try again when it ends.' };
     // `name` is only a preference: the name you had before the room changed
     // hands keeps you as you. Otherwise a free one from the list, at random.
