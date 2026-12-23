@@ -74,8 +74,12 @@ export class GameRoom {
     // hands keeps you as you. Otherwise a free one from the list, at random.
     const used = new Set([...this.players.values()].map((p) => p.name));
     const free = HOOP_NAMES.filter((x) => !used.has(x));
-    const want = String(name ?? '').trim().toUpperCase();
-    let n = free.includes(want) ? want : free[Math.floor(Math.random() * free.length)];
+    // Any name asked for (your Workmates name, say), in the game's capitals —
+    // with a number if someone here has it already. Else one from the list.
+    const want = String(name ?? '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 14);
+    let n = '';
+    if (want) { n = want; for (let i = 2; used.has(n); i++) n = `${want.slice(0, 12)} ${i}`; }
+    else n = free[Math.floor(Math.random() * free.length)];
     if (!n) { let i = 1; while (used.has(`PLAYER ${i}`)) i++; n = `PLAYER ${i}`; }
     this.players.set(id, { id, name: n, ready: false, score: 0 });
     this.order.push(id);
